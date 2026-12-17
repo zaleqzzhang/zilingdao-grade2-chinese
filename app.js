@@ -808,7 +808,7 @@
       '<div class="island-grid">' +
       cards +
       "</div>" +
-      '<div class="map-footnote"><span>◆</span><span>题目依据 <b>统编版二年级语文上下册（2026 修订版）</b> 编写 · 原创题库，不替代课堂教学 · 进度仅保存在本机</span></div>' +
+      '<div class="map-footnote"><span>◆</span><span>题目依据 <b>统编版（人教社出版）二年级语文上下册现行修订版</b> 编写 · 原创题库，不替代课堂教学 · 进度仅保存在本机</span></div>' +
       "</section>";
   }
 
