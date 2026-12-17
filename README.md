@@ -4,10 +4,13 @@
 ![题目](https://img.shields.io/badge/原创互动题-208%20道-f16f57)
 ![主题岛](https://img.shields.io/badge/课本主题岛-16%20座-f5bd42)
 ![离线](https://img.shields.io/badge/离线可用-PWA-4d9fd0)
+[![在线试玩](https://img.shields.io/badge/在线试玩-GitHub%20Pages-1c766f)](https://zaleqzzhang.github.io/zilingdao-grade2-chinese/)
 
 一个紧扣统编版小学语文二年级上下册的儿童闯关游戏：孩子可以自己玩，家长也能用学习报告和辅导卡陪玩。
 
 > 16 座主题岛 · 208 道原创互动题 · 五个能力维度 · 零倒计时 · 零排名 · 零联网
+
+**在线试玩：** <https://zaleqzzhang.github.io/zilingdao-grade2-chinese/>
 
 ## 为什么孩子会喜欢
 
@@ -38,7 +41,11 @@
 
 启动器会自动寻找空闲端口、打开默认浏览器；关闭终端窗口即可停止。通过本地服务器访问时，学习进度保存更稳定，也能启用 PWA 离线缓存与“安装到主屏幕”。
 
-### 方式二：直接打开
+### 方式二：在线直接玩
+
+打开 <https://zaleqzzhang.github.io/zilingdao-grade2-chinese/> 即可，无需下载；支持添加到主屏幕和离线访问。
+
+### 方式三：直接打开
 
 双击 `index.html`，用 Chrome、Edge 或 Safari 打开即可。游戏不需要安装依赖，也不需要联网。
 
