@@ -1,4 +1,4 @@
-const CACHE_NAME = "zilingdao-v12";
+const CACHE_NAME = "zilingdao-v13";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -54,6 +54,32 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  const freshFirst =
+    request.mode === "navigate" ||
+    ["document", "script", "style", "manifest"].includes(request.destination) ||
+    /\/(index\.html|app\.js|data\.js|styles\.css|manifest\.webmanifest)$/.test(url.pathname);
+
+  if (freshFirst) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.match(request).then((cached) => {
+            if (cached) return cached;
+            if (request.mode === "navigate") return caches.match("./index.html");
+            return Response.error();
+          })
+        )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
