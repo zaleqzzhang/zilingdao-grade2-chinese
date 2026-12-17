@@ -1,4 +1,4 @@
-const CACHE_NAME = "zilingdao-v7";
+const CACHE_NAME = "zilingdao-v12";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,7 +10,23 @@ const APP_SHELL = [
   "./icon-192.png",
   "./icon-512.png",
   "./favicon.ico",
-  "./assets/momo.svg"
+  "./assets/momo.svg",
+  "./assets/illustrations/u1.webp",
+  "./assets/illustrations/u2.webp",
+  "./assets/illustrations/u3.webp",
+  "./assets/illustrations/u4.webp",
+  "./assets/illustrations/u5.webp",
+  "./assets/illustrations/u6.webp",
+  "./assets/illustrations/u7.webp",
+  "./assets/illustrations/u8.webp",
+  "./assets/illustrations/u9.webp",
+  "./assets/illustrations/u10.webp",
+  "./assets/illustrations/u11.webp",
+  "./assets/illustrations/u12.webp",
+  "./assets/illustrations/u13.webp",
+  "./assets/illustrations/u14.webp",
+  "./assets/illustrations/u15.webp",
+  "./assets/illustrations/u16.webp"
 ];
 
 self.addEventListener("install", (event) => {

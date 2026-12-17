@@ -762,9 +762,70 @@ p {
 .hero-art {
   position: relative;
   z-index: 2;
-  display: grid;
+  min-height: 388px;
+}
+
+.hero-postcard {
+  position: absolute;
+  top: 44px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  width: min(322px, 88%);
+  aspect-ratio: 4 / 3;
+  padding: 8px 8px 34px;
+  overflow: hidden;
+  background: #fffaf0;
+  border: 2px solid var(--ink);
+  border-radius: 21px;
+  box-shadow: 8px 10px 0 rgba(6, 37, 36, 0.28), 0 24px 36px rgba(4, 30, 30, 0.24);
+  transform: rotate(3.2deg);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hero-card:hover .hero-postcard {
+  transform: rotate(1.2deg) translateY(-3px);
+}
+
+.hero-scene {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: 13px;
+}
+
+.hero-postcard-caption {
+  position: absolute;
+  right: 12px;
+  bottom: 7px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-postcard-caption b {
+  display: inline-grid;
   place-items: center;
-  min-height: 340px;
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  color: #fffdf5;
+  background: var(--c, var(--teal));
+  border-radius: 7px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
 }
 
 .hero-orbit {
@@ -808,8 +869,11 @@ p {
 }
 
 .hero-mascot {
-  position: relative;
-  width: min(330px, 94%);
+  position: absolute;
+  bottom: -4px;
+  left: 2px;
+  z-index: 3;
+  width: 202px;
   filter: drop-shadow(0 20px 18px rgba(4, 36, 35, 0.25));
   animation: mascotFloat 4.6s ease-in-out infinite;
 }
@@ -842,9 +906,11 @@ p {
 }
 
 .hero-float-tag.tag-one {
-  top: 18%;
-  right: 6%;
-  transform: rotate(4deg);
+  top: 20px;
+  right: auto;
+  left: 10px;
+  z-index: 4;
+  transform: rotate(-3deg);
 }
 
 .hero-float-tag.tag-two {
@@ -959,7 +1025,7 @@ p {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 360px;
+  min-height: 392px;
   overflow: hidden;
   background: var(--soft);
   border: 2px solid var(--ink);
@@ -1086,26 +1152,63 @@ p {
 
 .island-art {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 132px;
-  padding: 10px 18px 0;
+  height: 154px;
+  margin: 10px 12px 0;
+  background: var(--soft);
+  border-radius: 18px;
+}
+
+.island-art::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+  background: linear-gradient(180deg, rgba(10, 42, 40, 0) 46%, rgba(10, 42, 40, 0.42) 100%);
+  border-radius: 18px;
+  pointer-events: none;
+}
+
+.island-scene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 1.5px solid rgba(23, 59, 58, 0.2);
+  border-radius: 18px;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.3s ease, opacity 0.3s ease;
+}
+
+.island-card:hover .island-scene {
+  transform: scale(1.055);
+}
+
+.island-card.is-locked .island-scene {
+  filter: grayscale(0.88) brightness(1.03);
+  opacity: 0.62;
+}
+
+.island-card.is-locked .island-art::after {
+  background: linear-gradient(180deg, rgba(52, 62, 59, 0.1) 20%, rgba(45, 55, 52, 0.52) 100%);
 }
 
 .glyph-blob {
-  position: relative;
+  position: absolute;
+  bottom: -24px;
+  left: 12px;
+  z-index: 2;
   display: grid;
   place-items: center;
-  width: 106px;
-  height: 106px;
+  width: 74px;
+  height: 74px;
   color: #fffdf5;
   background: var(--c);
   border: 2px solid var(--ink);
   border-radius: 45% 55% 48% 52% / 52% 43% 57% 48%;
-  box-shadow: 5px 6px 0 rgba(23, 59, 58, 0.18);
+  box-shadow: 3px 4px 0 rgba(23, 59, 58, 0.24);
   font-family: var(--font-display);
-  font-size: 62px;
+  font-size: 42px;
   font-weight: 900;
   line-height: 1;
   text-shadow: 0 3px 0 rgba(23, 59, 58, 0.18);
@@ -1131,23 +1234,31 @@ p {
 
 .island-stages {
   position: absolute;
-  right: 14px;
-  bottom: 4px;
+  right: 9px;
+  bottom: 9px;
+  z-index: 2;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(255, 250, 240, 0.88);
+  border: 1px solid rgba(23, 59, 58, 0.16);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(10, 36, 34, 0.16);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .stage-dot {
   display: grid;
   place-items: center;
-  width: 25px;
-  height: 25px;
+  width: 21px;
+  height: 21px;
   color: var(--deep);
-  background: rgba(255, 255, 255, 0.7);
-  border: 1.5px solid rgba(23, 59, 58, 0.22);
+  background: rgba(23, 59, 58, 0.07);
+  border: 1px solid rgba(23, 59, 58, 0.16);
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 900;
 }
 
@@ -1158,7 +1269,7 @@ p {
 }
 
 .island-body {
-  padding: 8px 18px 12px;
+  padding: 36px 18px 12px;
 }
 
 .island-theme {
@@ -1370,9 +1481,10 @@ p {
   max-width: 620px;
   margin-bottom: 10px;
   font-family: var(--font-display);
-  font-size: clamp(34px, 4.5vw, 52px);
+  font-size: clamp(32px, 4vw, 46px);
   font-weight: 900;
   line-height: 1.16;
+  text-wrap: balance;
 }
 
 .mission-card p {
@@ -1449,6 +1561,68 @@ p {
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+.today-scene-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  overflow: hidden;
+  text-align: left;
+  background: rgba(255, 252, 244, 0.94);
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.today-scene-card:hover {
+  box-shadow: 0 10px 26px rgba(31, 63, 57, 0.14);
+  transform: translateY(-2px);
+}
+
+.today-scene-card img {
+  display: block;
+  width: 112px;
+  height: 88px;
+  object-fit: cover;
+  border: 1.5px solid rgba(23, 59, 58, 0.18);
+  border-radius: 14px;
+}
+
+.today-scene-copy {
+  min-width: 0;
+}
+
+.today-scene-copy small {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--teal-dark);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.today-scene-copy strong {
+  display: -webkit-box;
+  margin-bottom: 5px;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.today-scene-copy em {
+  color: var(--teal-dark);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
 }
 
 .companion-card {
@@ -2850,6 +3024,71 @@ p {
 }
 
 /* ───────── Unit prep modal ───────── */
+.prep-scene {
+  position: relative;
+  width: 100%;
+  max-height: 360px;
+  aspect-ratio: 2.35 / 1;
+  margin-bottom: 16px;
+  overflow: hidden;
+  background: #e7e1d2;
+  border: 1.5px solid rgba(23, 59, 58, 0.22);
+  border-radius: 22px;
+  box-shadow: 0 5px 0 rgba(23, 59, 58, 0.08);
+}
+
+.prep-scene img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.prep-scene::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(180deg, transparent 48%, rgba(9, 34, 33, 0.72) 100%);
+  pointer-events: none;
+}
+
+.prep-scene-caption {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  left: 18px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fffdf5;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
+}
+
+.prep-scene-caption span {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  color: var(--ink);
+  background: #ffd66b;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1.2;
+  text-shadow: none;
+}
+
+.prep-scene-caption strong {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .prep-hero {
   --c: var(--teal);
   --soft: var(--teal-soft);
@@ -4559,7 +4798,7 @@ p {
   }
 
   .island-card {
-    min-height: 350px;
+    min-height: 390px;
   }
 
   .island-title {
@@ -4680,27 +4919,26 @@ p {
   }
 
   .hero-art {
-    min-height: 245px;
-    margin-top: -24px;
+    min-height: 302px;
+    margin-top: -4px;
   }
 
   .hero-mascot {
-    width: 250px;
+    bottom: 0;
+    left: 8%;
+    width: 178px;
   }
 
-  .hero-orbit {
-    width: 245px;
-    height: 245px;
+  .hero-postcard {
+    top: 18px;
+    right: 8%;
+    width: min(305px, 70%);
   }
 
   .hero-float-tag.tag-one {
-    top: 10%;
-    right: 12%;
-  }
-
-  .hero-float-tag.tag-two {
-    bottom: 16%;
-    left: 12%;
+    top: 6px;
+    right: auto;
+    left: 8%;
   }
 
   .today-grid {
@@ -4710,6 +4948,10 @@ p {
   .side-stack {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .today-scene-card {
+    grid-column: 1 / -1;
   }
 
   .companion-card {
@@ -4896,17 +5138,41 @@ p {
   }
 
   .hero-art {
-    min-height: 184px;
-    margin-top: -22px;
+    min-height: 252px;
+    margin-top: -4px;
   }
 
   .hero-mascot {
-    width: 190px;
+    bottom: 0;
+    left: 3%;
+    width: 146px;
   }
 
-  .hero-orbit {
-    width: 188px;
-    height: 188px;
+  .hero-postcard {
+    top: 14px;
+    right: 5%;
+    width: min(246px, 71%);
+    padding: 6px 6px 28px;
+    border-radius: 17px;
+    box-shadow: 5px 6px 0 rgba(6, 37, 36, 0.28), 0 16px 24px rgba(4, 30, 30, 0.2);
+  }
+
+  .hero-scene {
+    border-radius: 10px;
+  }
+
+  .hero-postcard-caption {
+    right: 9px;
+    bottom: 5px;
+    left: 34px;
+    height: 20px;
+    font-size: 10px;
+  }
+
+  .hero-postcard-caption b {
+    width: 18px;
+    height: 18px;
+    font-size: 12px;
   }
 
   .hero-float-tag {
@@ -4921,11 +5187,9 @@ p {
   }
 
   .hero-float-tag.tag-one {
-    right: 7%;
-  }
-
-  .hero-float-tag.tag-two {
-    left: 7%;
+    top: 2px;
+    right: auto;
+    left: 5%;
   }
 
   .map-toolbar {
@@ -4959,7 +5223,7 @@ p {
   .island-card {
     min-height: 0;
     display: grid;
-    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-columns: 132px minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
     padding: 0;
     border-radius: 22px;
@@ -4979,7 +5243,7 @@ p {
 
   .island-top {
     grid-column: 2;
-    padding: 13px 13px 0;
+    padding: 13px 12px 0 4px;
   }
 
   .island-no {
@@ -4995,25 +5259,46 @@ p {
   .island-art {
     grid-column: 1;
     grid-row: 1 / 3;
-    min-height: 142px;
-    padding: 10px;
+    align-self: stretch;
+    height: auto;
+    min-height: 158px;
+    margin: 10px 0 8px 10px;
+    border-radius: 16px;
   }
 
-  .glyph-blob {
-    width: 84px;
-    height: 84px;
-    font-size: 48px;
+  .island-art::after,
+  .island-scene {
+    border-radius: 16px;
+  }
+
+  .island-art .glyph-blob {
+    bottom: 7px;
+    left: 7px;
+    width: 48px;
+    height: 48px;
+    border-width: 1.5px;
+    border-radius: 45% 55% 48% 52% / 52% 43% 57% 48%;
+    box-shadow: 2px 3px 0 rgba(23, 59, 58, 0.22);
+    font-size: 27px;
+    text-shadow: 0 2px 0 rgba(23, 59, 58, 0.16);
+    transform: rotate(-4deg);
+  }
+
+  .island-card:nth-child(even) .island-art .glyph-blob {
+    transform: rotate(4deg);
   }
 
   .island-stages {
-    right: 2px;
-    bottom: 8px;
+    right: 5px;
+    bottom: 6px;
+    gap: 3px;
+    padding: 3px 4px;
   }
 
-  .stage-dot {
-    width: 21px;
-    height: 21px;
-    font-size: 9px;
+  .island-art .stage-dot {
+    width: 17px;
+    height: 17px;
+    font-size: 8px;
   }
 
   .island-current-flag {
@@ -5024,7 +5309,7 @@ p {
 
   .island-body {
     grid-column: 2;
-    padding: 5px 13px 8px;
+    padding: 5px 12px 8px 4px;
   }
 
   .island-title {
@@ -5074,6 +5359,20 @@ p {
 
   .side-stack {
     display: flex;
+  }
+
+  .today-scene-card {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .today-scene-card img {
+    width: 104px;
+    height: 82px;
+  }
+
+  .today-scene-copy strong {
+    font-size: 14px;
   }
 
   .companion-card {
@@ -5206,6 +5505,29 @@ p {
 
   .modal-foot {
     padding: 13px 16px calc(16px + var(--safe-bottom));
+  }
+
+  .prep-scene {
+    aspect-ratio: 16 / 10;
+    max-height: none;
+    margin-bottom: 12px;
+    border-radius: 18px;
+  }
+
+  .prep-scene-caption {
+    right: 12px;
+    bottom: 10px;
+    left: 12px;
+    gap: 7px;
+  }
+
+  .prep-scene-caption span {
+    padding: 3px 7px;
+    font-size: 9px;
+  }
+
+  .prep-scene-caption strong {
+    font-size: 18px;
   }
 
   .prep-hero {
@@ -5489,11 +5811,16 @@ p {
   }
 
   .hero-art {
-    min-height: 190px;
+    min-height: 224px;
   }
 
   .hero-mascot {
-    width: 185px;
+    width: 128px;
+  }
+
+  .hero-postcard {
+    right: 4%;
+    width: min(212px, 72%);
   }
 
   .hero-float-tag {

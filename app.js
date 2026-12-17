@@ -164,6 +164,10 @@
     return state.units[unitId].stars.reduce((sum, value) => sum + value, 0);
   }
 
+  function unitScenePath(unit) {
+    return "assets/illustrations/" + unit.id + ".webp";
+  }
+
   function crystalCount() {
     return UNITS.filter((unit) => state.units[unit.id].crystal).length;
   }
@@ -707,7 +711,11 @@
       '" title="' +
       (unitState.crystal ? "字灵石已点亮" : "完成三关点亮字灵石") +
       '"><span>◆</span></span></div>' +
-      '<div class="island-art"><div class="glyph-blob">' +
+      '<div class="island-art"><img class="island-scene" src="' +
+      unitScenePath(unit) +
+      '" alt="' +
+      escapeHtml(unit.sceneAlt) +
+      '" loading="lazy" decoding="async"><div class="glyph-blob">' +
       escapeHtml(unit.glyph) +
       '</div><div class="island-stages">' +
       stageDots +
@@ -784,9 +792,20 @@
       "</div>" +
       "</div>" +
       '<div class="hero-art">' +
-      '<span class="hero-orbit"></span>' +
+      '<div class="hero-postcard" style="--c:' +
+      recommended.color +
+      ";--deep:" +
+      recommended.deep +
+      '"><img class="hero-scene" src="' +
+      unitScenePath(recommended) +
+      '" alt="' +
+      escapeHtml(recommended.sceneAlt) +
+      '"><span class="hero-postcard-caption"><b>' +
+      escapeHtml(recommended.glyph) +
+      "</b>" +
+      escapeHtml(recommended.sceneCaption) +
+      "</span></div>" +
       '<span class="hero-float-tag tag-one"><b>墨</b>每天进步一点点</span>' +
-      '<span class="hero-float-tag tag-two"><b>字</b>课本知识变游戏</span>' +
       '<svg class="hero-mascot mascot-svg" aria-hidden="true"><use href="#mascot"></use></svg>' +
       "</div>" +
       "</div>" +
@@ -929,6 +948,15 @@
       "</div>" +
       "</div>" +
       '<div class="side-stack">' +
+      '<button type="button" class="today-scene-card" data-action="open-unit" data-unit="' +
+      recommended.id +
+      '"><img src="' +
+      unitScenePath(recommended) +
+      '" alt="' +
+      escapeHtml(recommended.sceneAlt) +
+      '" loading="lazy" decoding="async"><span class="today-scene-copy"><small>今日推荐图景</small><strong>' +
+      escapeHtml(recommended.sceneCaption) +
+      "</strong><em>查看本岛秘籍 →</em></span></button>" +
       '<div class="paper-card companion-card"><svg class="companion-mini mascot-svg" aria-hidden="true"><use href="#mascot"></use></svg><div class="companion-copy"><strong>墨墨 · Lv.' +
       petInfo.level +
       "</strong><p>" +
@@ -1684,6 +1712,13 @@
       ? ""
       : '<div class="result-unlock" style="margin:14px 0 0"><b>锁</b><span><strong>这座岛还没有开放。</strong>先完成上一岛任意一关就能解锁；家长也可以在「家长中心 → 陪玩设置」里开启「自由探索全部岛屿」。</span></div>';
     const body =
+      '<div class="prep-scene"><img src="' +
+      unitScenePath(unit) +
+      '" alt="' +
+      escapeHtml(unit.sceneAlt) +
+      '"><div class="prep-scene-caption"><span>原创情境图</span><strong>' +
+      escapeHtml(unit.sceneCaption) +
+      "</strong></div></div>" +
       '<div class="prep-hero" style="--c:' +
       unit.color +
       ";--soft:" +
