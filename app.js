@@ -190,6 +190,10 @@
     return "assets/illustrations/" + unit.id + ".webp";
   }
 
+  function unitSceneStyle(unit) {
+    return unit.id === "u9" ? ' style="object-position:50% 30%"' : "";
+  }
+
   function crystalCount() {
     return UNITS.filter((unit) => state.units[unit.id].crystal).length;
   }
@@ -1026,7 +1030,9 @@
       '"><span>◆</span></span></div>' +
       '<div class="island-art"><img class="island-scene" src="' +
       unitScenePath(unit) +
-      '" alt="' +
+      '"' +
+      unitSceneStyle(unit) +
+      ' alt="' +
       escapeHtml(unit.sceneAlt) +
       '" loading="lazy" decoding="async"><div class="glyph-blob">' +
       escapeHtml(unit.glyph) +
@@ -1111,7 +1117,9 @@
       recommended.deep +
       '"><img class="hero-scene" src="' +
       unitScenePath(recommended) +
-      '" alt="' +
+      '"' +
+      unitSceneStyle(recommended) +
+      ' alt="' +
       escapeHtml(recommended.sceneAlt) +
       '"><span class="hero-postcard-caption"><b>' +
       escapeHtml(recommended.glyph) +
@@ -1265,7 +1273,9 @@
       recommended.id +
       '"><img src="' +
       unitScenePath(recommended) +
-      '" alt="' +
+      '"' +
+      unitSceneStyle(recommended) +
+      ' alt="' +
       escapeHtml(recommended.sceneAlt) +
       '" loading="lazy" decoding="async"><span class="today-scene-copy"><small>今日推荐图景</small><strong>' +
       escapeHtml(recommended.sceneCaption) +
@@ -2091,7 +2101,9 @@
     const body =
       '<div class="prep-scene"><img src="' +
       unitScenePath(unit) +
-      '" alt="' +
+      '"' +
+      unitSceneStyle(unit) +
+      ' alt="' +
       escapeHtml(unit.sceneAlt) +
       '"><button type="button" class="scene-audio-btn" data-action="play-narration" data-unit="' +
       unit.id +
@@ -2273,7 +2285,9 @@
       '<div class="lesson-step-intro"><span class="lesson-step-badge">第 1 步 · 看</span><h3>先观察画面，再提出问题</h3><p>插图不是装饰，它和课文里的时间、地点、人物、动作一一对应。</p></div>' +
       '<div class="lesson-scene-stage"><img src="' +
       unitScenePath(unit) +
-      '" alt="' +
+      '"' +
+      unitSceneStyle(unit) +
+      ' alt="' +
       escapeHtml(unit.sceneAlt) +
       '"><button type="button" class="scene-audio-btn" data-action="play-narration" data-unit="' +
       unit.id +

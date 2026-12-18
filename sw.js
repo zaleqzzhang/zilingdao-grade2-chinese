@@ -1,4 +1,4 @@
-const CACHE_NAME = "zilingdao-v16";
+const CACHE_NAME = "zilingdao-v17";
 const APP_SHELL = [
   "./",
   "./index.html",
