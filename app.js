@@ -15,7 +15,14 @@
   const STAGE_META = [
     { name: "识记热身", short: "热身", glyph: "一", desc: "4题 · 读准字音、认清字形、记住课文基础" },
     { name: "运用闯关", short: "闯关", glyph: "二", desc: "4题 · 词语搭配、连词成句、读短文" },
-    { name: "岛主挑战", short: "挑战", glyph: "三", desc: "5题 · 综合运用与阅读挑战" }
+    { name: "岛主挑战", short: "挑战", glyph: "三", desc: "6题 · 综合运用与迁移挑战" }
+  ];
+
+  const LESSON_STEPS = [
+    { key: "scene", name: "场景观察", glyph: "看" },
+    { key: "cards", name: "知识精讲", glyph: "讲" },
+    { key: "related", name: "关联拓展", glyph: "联" },
+    { key: "task", name: "动脑挑战", glyph: "思" }
   ];
 
   const PET_LEVELS = [
@@ -57,6 +64,7 @@
   const confettiRoot = document.getElementById("confettiRoot");
   const soundToggle = document.getElementById("soundToggle");
   const AUDIO = window.ZL_AUDIO || { narrations: {}, mascot: {}, questions: {}, music: {}, sfx: {} };
+  const LESSONS = window.ZL_LESSONS || {};
 
   let state = loadState();
   let currentView = "map";
@@ -67,6 +75,7 @@
   let lastFocusedElement = null;
   let onboardScarf = state.child.scarf || SCARF_COLORS[0].value;
   let quizState = null;
+  let lessonState = null;
   let audioContext = null;
   let audioState = {
     unlocked: false,
@@ -314,7 +323,7 @@
   function createDefaultState() {
     const unitState = {};
     UNITS.forEach((unit) => {
-      unitState[unit.id] = { stars: [0, 0, 0], best: [0, 0, 0], crystal: false, practiced: [] };
+      unitState[unit.id] = { stars: [0, 0, 0], best: [0, 0, 0], crystal: false, practiced: [], lessonDone: false };
     });
     const skillState = {};
     SKILLS.forEach((skill) => {
@@ -454,6 +463,7 @@
     const shi = state.skills.shi;
     if (shi && shi.attempts >= 5 && shi.score >= 85) add("poet");
     if (UNITS.every((unit) => state.units[unit.id].crystal)) add("master");
+    if (UNITS.filter((unit) => state.units[unit.id].lessonDone).length >= 8) add("explorer");
     return newlyEarned;
   }
 
@@ -885,6 +895,7 @@
     if (audioState.voiceKind === "narration") stopVoice();
     modalRoot.innerHTML = "";
     activeModal = null;
+    lessonState = null;
     writingCanvas = null;
     writingContext = null;
     syncBodyClasses();
@@ -1124,7 +1135,7 @@
       (semester === "down") +
       '">春风航线 <small>二年级下册</small></button>' +
       "</div>" +
-      '<span class="map-tip"><span class="tip-mark">i</span>点亮三关，收集字灵石 · 每岛 13 题</span>' +
+      '<span class="map-tip"><span class="tip-mark">i</span>先探秘，再闯关，收集字灵石 · 每岛 14 题</span>' +
       "</div>" +
       '<div class="island-grid">' +
       cards +
@@ -1787,7 +1798,7 @@
       swatches +
       "</div>" +
       '<div class="onboarding-points">' +
-      '<div class="onboarding-point"><b>208</b>道原创互动题</div>' +
+      '<div class="onboarding-point"><b>224</b>道原创互动题</div>' +
       '<div class="onboarding-point"><b>16</b>座课本主题岛</div>' +
       '<div class="onboarding-point"><b>0</b>倒计时压力</div>' +
       "</div>" +
@@ -2060,6 +2071,23 @@
     const lockedNote = unlocked
       ? ""
       : '<div class="result-unlock" style="margin:14px 0 0"><b>锁</b><span><strong>这座岛还没有开放。</strong>先完成上一岛任意一关就能解锁；家长也可以在「家长中心 → 陪玩设置」里开启「自由探索全部岛屿」。</span></div>';
+    const lesson = LESSONS[unit.id];
+    const lessonDone = Boolean(state.units[unit.id].lessonDone);
+    const lessonLaunch = lesson
+      ? '<div class="lesson-launch-card" style="--c:' +
+        unit.color +
+        ";--soft:" +
+        unit.soft +
+        ";--deep:" +
+        unit.deep +
+        '"><span class="lesson-launch-icon">讲</span><div class="lesson-launch-copy"><strong>先探秘，再闯关</strong><p>看场景 · 学知识 · 连关联 · 动脑挑战，约 3 分钟</p></div><button type="button" class="btn ' +
+        (lessonDone ? "btn-secondary" : "btn-coral") +
+        ' btn-small" data-action="start-lesson" data-unit="' +
+        unit.id +
+        '">' +
+        (lessonDone ? "✓ 再探秘" : "开始探秘 →") +
+        "</button></div>"
+      : "";
     const body =
       '<div class="prep-scene"><img src="' +
       unitScenePath(unit) +
@@ -2092,6 +2120,7 @@
       unit.lessons.map((lesson) => "<span>" + escapeHtml(lesson) + "</span>").join("") +
       "</div></div></div>" +
       lockedNote +
+      lessonLaunch +
       '<div class="prep-section" style="--c:' +
       unit.color +
       '"><div class="prep-section-title">本岛知识点<small>先把地图装进脑袋</small></div><ul class="focus-list">' +
@@ -2119,6 +2148,538 @@
       focus: ".modal-close"
     });
     playSound("open");
+  }
+
+  // ───────────────────────────── Knowledge lesson ─────────────────────────────
+
+  function createLessonState(unitId) {
+    const lesson = LESSONS[unitId];
+    const stateObj = {
+      unitId,
+      step: 0,
+      visitedSteps: new Set([0]),
+      found: new Set(),
+      selectedHotspot: null,
+      viewedCards: new Set([0]),
+      currentCard: 0,
+      viewedRelated: new Set(),
+      selectedRelated: null,
+      taskSelected: [],
+      taskPicked: [],
+      taskResult: null,
+      taskAttempts: 0,
+      taskShuffled: null
+    };
+    if (lesson && lesson.task && lesson.task.type === "order") {
+      const shuffled = seededShuffle(
+        lesson.task.tokens.map((text, original) => ({ text, original })),
+        "lesson|" + unitId
+      );
+      if (shuffled.every((token, index) => token.original === index)) shuffled.push(shuffled.shift());
+      stateObj.taskShuffled = shuffled;
+    }
+    return stateObj;
+  }
+
+  function openLessonModal(unitId) {
+    if (!LESSONS[unitId]) return;
+    if (!modalRoot.children.length) lastFocusedElement = document.activeElement;
+    lessonState = createLessonState(unitId);
+    activeModal = "lesson";
+    drawLessonModal();
+    syncBodyClasses();
+    playSound("open");
+  }
+
+  function lessonCanContinue() {
+    if (!lessonState) return false;
+    const lesson = LESSONS[lessonState.unitId];
+    if (!lesson) return false;
+    if (lessonState.step === 0) return true;
+    if (lessonState.step === 1) return lessonState.viewedCards.size >= lesson.cards.length;
+    if (lessonState.step === 2) return lessonState.viewedRelated.size >= lesson.related.length;
+    return lessonState.taskResult === "correct";
+  }
+
+  function lessonFooterHtml() {
+    const step = lessonState.step;
+    const lesson = LESSONS[lessonState.unitId];
+    let hint = "";
+    if (step === 0) {
+      hint =
+        lessonState.found.size >= lesson.hotspots.length
+          ? "线索全部找到了，点下一步学知识"
+          : "点亮点图中的数字线索，看看画面里藏着什么知识";
+    }
+    else if (step === 1) hint = "已学习 " + lessonState.viewedCards.size + " / " + lesson.cards.length + " 个知识点";
+    else if (step === 2) hint = "已连接 " + lessonState.viewedRelated.size + " / " + lesson.related.length + " 个关联知识";
+    else hint = lessonState.taskResult === "correct" ? "太棒了，完成探秘！" : "先完成动脑挑战，再继续闯关";
+    const nextButton =
+      step < LESSON_STEPS.length - 1
+        ? '<button type="button" class="btn btn-primary btn-arrow" data-action="lesson-next" ' +
+          (lessonCanContinue() ? "" : "disabled") +
+          ">下一步</button>"
+        : '<button type="button" class="btn btn-coral btn-arrow" data-action="finish-lesson" ' +
+          (lessonCanContinue() ? "" : "disabled") +
+          ">完成探秘，去闯关</button>";
+    return (
+      '<div class="lesson-foot"><button type="button" class="btn btn-ghost btn-small" data-action="lesson-prev" ' +
+      (step === 0 ? "disabled" : "") +
+      '>上一步</button><span class="lesson-foot-hint">' +
+      hint +
+      "</span>" +
+      nextButton +
+      "</div>"
+    );
+  }
+
+  function lessonSceneHtml(lesson, unit) {
+    const hotspots = lesson.hotspots
+      .map((hotspot, index) => {
+        const found = lessonState.found.has(index);
+        const active = lessonState.selectedHotspot === index;
+        return (
+          '<button type="button" class="hotspot-dot ' +
+          (found ? "is-found " : "") +
+          (active ? "is-active" : "") +
+          '" style="left:' +
+          hotspot.x +
+          "%;top:" +
+          hotspot.y +
+          '%" data-action="lesson-hotspot" data-index="' +
+          index +
+          '" aria-label="观察线索' +
+          (index + 1) +
+          "：" +
+          escapeHtml(hotspot.label) +
+          '"><span>' +
+          (found ? "✓" : index + 1) +
+          "</span></button>"
+        );
+      })
+      .join("");
+    const selected =
+      lessonState.selectedHotspot == null ? null : lesson.hotspots[lessonState.selectedHotspot];
+    const discovery = selected
+      ? '<span class="discovery-tag">观察发现 ' +
+        (lessonState.selectedHotspot + 1) +
+        "</span><strong>" +
+        escapeHtml(selected.label) +
+        "</strong><p>" +
+        escapeHtml(selected.text) +
+        "</p>"
+      : '<span class="discovery-tag">小小观察员</span><strong>先来点亮画面里的线索</strong><p>点击图中发光的数字圆点，看看小蝌蚪、树朋友或故事场景里藏着什么知识。</p>';
+    return (
+      '<div class="lesson-step-intro"><span class="lesson-step-badge">第 1 步 · 看</span><h3>先观察画面，再提出问题</h3><p>插图不是装饰，它和课文里的时间、地点、人物、动作一一对应。</p></div>' +
+      '<div class="lesson-scene-stage"><img src="' +
+      unitScenePath(unit) +
+      '" alt="' +
+      escapeHtml(unit.sceneAlt) +
+      '"><button type="button" class="scene-audio-btn" data-action="play-narration" data-unit="' +
+      unit.id +
+      '" aria-label="听墨墨讲解这幅图" aria-pressed="false"><span class="audio-icon">▶</span><span class="audio-label">听讲解</span></button>' +
+      hotspots +
+      '</div><div class="lesson-discovery">' +
+      discovery +
+      '</div><p class="lesson-progress-note">已发现 ' +
+      lessonState.found.size +
+      " / " +
+      lesson.hotspots.length +
+      " 条线索 · 全部找到会更容易理解下面的知识</p>"
+    );
+  }
+
+  function lessonCardsHtml(lesson) {
+    const current = lesson.cards[lessonState.currentCard] || lesson.cards[0];
+    const tabs = lesson.cards
+      .map(
+        (card, index) =>
+          '<button type="button" class="lesson-card-tab ' +
+          (index === lessonState.currentCard ? "is-active " : "") +
+          (lessonState.viewedCards.has(index) ? "is-viewed" : "") +
+          '" data-action="lesson-card" data-index="' +
+          index +
+          '"><span>' +
+          escapeHtml(card.icon) +
+          "</span><b>" +
+          escapeHtml(card.title) +
+          "</b></button>"
+      )
+      .join("");
+    return (
+      '<div class="lesson-step-intro"><span class="lesson-step-badge">第 2 步 · 讲</span><h3>把知识讲清楚，再记牢</h3><p>每个知识点都有“课文例子”和“记忆小锦囊”，先理解，再记忆。</p></div>' +
+      '<div class="lesson-card-tabs">' +
+      tabs +
+      '</div><article class="lesson-knowledge-card"><div class="lesson-card-icon">' +
+      escapeHtml(current.icon) +
+      '</div><div class="lesson-knowledge-copy"><h3>' +
+      escapeHtml(current.title) +
+      "</h3><p>" +
+      escapeHtml(current.body) +
+      '</p><div class="lesson-example"><b>课文里的例子</b><span>' +
+      escapeHtml(current.example) +
+      '</span></div><div class="lesson-memory"><b>记忆小锦囊</b><span>' +
+      escapeHtml(current.memory) +
+      "</span></div></div></article>" +
+      '<p class="lesson-progress-note">已学习 ' +
+      lessonState.viewedCards.size +
+      " / " +
+      lesson.cards.length +
+      " 个知识点 · 点一点上方标签切换</p>"
+    );
+  }
+
+  function lessonRelatedHtml(lesson, unit) {
+    const nodes = lesson.related
+      .map(
+        (item, index) =>
+          '<button type="button" class="mind-node ' +
+          (lessonState.selectedRelated === index ? "is-active " : "") +
+          (lessonState.viewedRelated.has(index) ? "is-viewed" : "") +
+          '" data-action="lesson-related" data-index="' +
+          index +
+          '"><span class="mind-node-tag">' +
+          escapeHtml(item.tag) +
+          "</span><strong>" +
+          escapeHtml(item.title) +
+          "</strong></button>"
+      )
+      .join("");
+    const selected =
+      lessonState.selectedRelated == null ? null : lesson.related[lessonState.selectedRelated];
+    const detail = selected
+      ? '<span class="related-detail-tag">' +
+        escapeHtml(selected.tag) +
+        "</span><strong>" +
+        escapeHtml(selected.title) +
+        "</strong><p>" +
+        escapeHtml(selected.text) +
+        "</p>"
+      : '<span class="related-detail-tag">知识连线</span><strong>把新知识接到已经会的内容上</strong><p>点击四周的知识卡片，看看这座岛和课文、科学、生活之间有什么联系。</p>';
+    return (
+      '<div class="lesson-step-intro"><span class="lesson-step-badge">第 3 步 · 联</span><h3>把知识连成一张网</h3><p>会背一个知识点不够，能把它和别的课文、生活现象联系起来，才算真正学会。</p></div>' +
+      '<div class="lesson-mindmap"><div class="mind-center"><span>' +
+      escapeHtml(unit.glyph) +
+      "</span><strong>" +
+      escapeHtml(lesson.title) +
+      "</strong><small>" +
+      escapeHtml(unit.theme) +
+      '</small></div><div class="mind-nodes">' +
+      nodes +
+      '</div></div><div class="lesson-discovery lesson-related-detail">' +
+      detail +
+      '</div><p class="lesson-progress-note">已连接 ' +
+      lessonState.viewedRelated.size +
+      " / " +
+      lesson.related.length +
+      " 个关联知识</p>"
+    );
+  }
+
+  function lessonTaskFeedbackHtml(task) {
+    if (!lessonState.taskResult) return "";
+    const ok = lessonState.taskResult === "correct";
+    return (
+      '<div class="lesson-task-feedback ' +
+      (ok ? "is-correct" : "is-wrong") +
+      '"><strong>' +
+      (ok ? "思路正确！" : "再想一想") +
+      "</strong><p>" +
+      escapeHtml(ok ? task.explain : task.hint) +
+      "</p></div>"
+    );
+  }
+
+  function lessonTaskHtml(lesson) {
+    const task = lesson.task;
+    const done = lessonState.taskResult === "correct";
+    if (task.type === "pick") {
+      const options = task.options
+        .map((option, index) => {
+          const selected = lessonState.taskSelected.includes(index);
+          return (
+            '<button type="button" class="lesson-task-option ' +
+            (selected ? "is-selected " : "") +
+            (done && task.answer.includes(index) ? "is-correct" : "") +
+            '" data-action="lesson-task-option" data-index="' +
+            index +
+            '" ' +
+            (done ? "disabled" : "") +
+            '><span class="task-option-mark">' +
+            (selected ? "✓" : "") +
+            "</span><span>" +
+            escapeHtml(option) +
+            "</span></button>"
+          );
+        })
+        .join("");
+      return (
+        '<div class="lesson-step-intro"><span class="lesson-step-badge">第 4 步 · 思</span><h3>动脑挑战：用证据说明想法</h3><p>这次不只选一个答案，要找出最合适的 ' +
+        task.answer.length +
+        " 项，并说出为什么。</p></div>" +
+        '<div class="lesson-task-prompt">' +
+        escapeHtml(task.prompt) +
+        '</div><div class="lesson-task-options">' +
+        options +
+        '</div><div class="lesson-task-actions"><button type="button" class="btn btn-primary btn-small" data-action="lesson-task-submit" ' +
+        (lessonState.taskSelected.length === task.answer.length && !done ? "" : "disabled") +
+        ">检查我的发现</button></div>" +
+        lessonTaskFeedbackHtml(task)
+      );
+    }
+    const picked = lessonState.taskPicked;
+    const slotCount = task.tokens.length;
+    let slots = "";
+    for (let index = 0; index < slotCount; index += 1) {
+      if (picked[index] !== undefined) {
+        let stateClass = "";
+        if (lessonState.taskResult === "correct") stateClass = "is-correct";
+        else if (lessonState.taskResult === "wrong") stateClass = "is-wrong";
+        slots +=
+          '<button type="button" class="order-slot is-filled ' +
+          stateClass +
+          '" data-action="lesson-task-remove" data-slot="' +
+          index +
+          '" ' +
+          (done ? "disabled" : "") +
+          ">" +
+          escapeHtml(task.tokens[picked[index]]) +
+          "</button>";
+      } else {
+        slots += '<span class="order-slot is-placeholder">…</span>';
+      }
+    }
+    const tokens = lessonState.taskShuffled
+      .map((token) => {
+        const used = picked.includes(token.original);
+        return (
+          '<button type="button" class="token-btn ' +
+          (used ? "is-used" : "") +
+          '" data-action="lesson-task-pick" data-orig="' +
+          token.original +
+          '" ' +
+          (used || done ? "disabled" : "") +
+          ">" +
+          escapeHtml(token.text) +
+          "</button>"
+        );
+      })
+      .join("");
+    return (
+      '<div class="lesson-step-intro"><span class="lesson-step-badge">第 4 步 · 思</span><h3>动脑挑战：把顺序想清楚</h3><p>先找起点，再找变化，最后检查前后是否连得起来。</p></div>' +
+      '<div class="lesson-task-prompt">' +
+      escapeHtml(task.prompt) +
+      '</div><div class="order-area"><div class="order-slots">' +
+      slots +
+      '</div><div class="token-bank">' +
+      tokens +
+      '</div><div class="order-actions"><button type="button" class="btn btn-ghost btn-small" data-action="lesson-task-reset" ' +
+      (done || picked.length === 0 ? "disabled" : "") +
+      '>重新排列</button><button type="button" class="btn btn-primary btn-small" data-action="lesson-task-submit" ' +
+      (picked.length < slotCount || done ? "disabled" : "") +
+      ">检查我的思路</button></div></div>" +
+      lessonTaskFeedbackHtml(task)
+    );
+  }
+
+  function drawLessonModal() {
+    if (!lessonState) return;
+    const lesson = LESSONS[lessonState.unitId];
+    const unit = UNIT_BY_ID[lessonState.unitId];
+    if (!lesson || !unit) return;
+    const stepMeta = LESSON_STEPS[lessonState.step];
+    const steps = LESSON_STEPS.map((step, index) => {
+      const reachable = index <= lessonState.step || lessonState.visitedSteps.has(index);
+      const done = lessonState.visitedSteps.has(index) && index !== lessonState.step;
+      return (
+        '<button type="button" class="lesson-step-pill ' +
+        (index === lessonState.step ? "is-active " : "") +
+        (done ? "is-done " : "") +
+        '" data-action="lesson-step" data-step="' +
+        index +
+        '" ' +
+        (reachable ? "" : "disabled") +
+        '><span>' +
+        (done ? "✓" : step.glyph) +
+        "</span><b>" +
+        step.name +
+        "</b></button>"
+      );
+    }).join("");
+    let content = "";
+    if (lessonState.step === 0) content = lessonSceneHtml(lesson, unit);
+    else if (lessonState.step === 1) content = lessonCardsHtml(lesson);
+    else if (lessonState.step === 2) content = lessonRelatedHtml(lesson, unit);
+    else content = lessonTaskHtml(lesson);
+    modalRoot.innerHTML =
+      '<div class="modal-backdrop" data-modal-backdrop><div class="modal-panel modal-xl lesson-panel" role="dialog" aria-modal="true" aria-label="' +
+      escapeHtml(unit.title + " 知识探秘课") +
+      '"><div class="lesson-head"><div class="lesson-head-copy"><span class="lesson-kicker">知识探秘课 · ' +
+      escapeHtml(unit.theme) +
+      " · " +
+      (unit.sem === "up" ? "二年级上册" : "二年级下册") +
+      "</span><h2>" +
+      escapeHtml(unit.title) +
+      " · " +
+      escapeHtml(lesson.title) +
+      "</h2><p>" +
+      escapeHtml(lesson.intro) +
+      '</p></div><button type="button" class="modal-close" data-action="close-modal" aria-label="关闭">×</button></div>' +
+      '<div class="lesson-steps">' +
+      steps +
+      '</div><div class="lesson-body" data-lesson-step="' +
+      stepMeta.key +
+      '">' +
+      content +
+      "</div>" +
+      lessonFooterHtml() +
+      "</div></div>";
+    syncBodyClasses();
+    updateAudioButtons();
+  }
+
+  function changeLessonStep(nextStep) {
+    if (!lessonState) return;
+    const step = clamp(nextStep, 0, LESSON_STEPS.length - 1);
+    if (step === lessonState.step) return;
+    if (audioState.voiceKind === "narration") stopVoice();
+    lessonState.step = step;
+    lessonState.visitedSteps.add(step);
+    playSound("click");
+    drawLessonModal();
+  }
+
+  function lessonHotspot(index) {
+    if (!lessonState) return;
+    const lesson = LESSONS[lessonState.unitId];
+    if (!lesson || !lesson.hotspots[index]) return;
+    lessonState.found.add(index);
+    lessonState.selectedHotspot = index;
+    playSound("pop");
+    drawLessonModal();
+    window.requestAnimationFrame(() => {
+      const detail = modalRoot.querySelector(".lesson-discovery");
+      if (detail) detail.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }
+
+  function lessonCard(index) {
+    if (!lessonState) return;
+    const lesson = LESSONS[lessonState.unitId];
+    if (!lesson || !lesson.cards[index]) return;
+    lessonState.currentCard = index;
+    lessonState.viewedCards.add(index);
+    playSound("click");
+    drawLessonModal();
+  }
+
+  function lessonRelated(index) {
+    if (!lessonState) return;
+    const lesson = LESSONS[lessonState.unitId];
+    if (!lesson || !lesson.related[index]) return;
+    lessonState.selectedRelated = index;
+    lessonState.viewedRelated.add(index);
+    playSound("pop");
+    drawLessonModal();
+    window.requestAnimationFrame(() => {
+      const detail = modalRoot.querySelector(".lesson-related-detail");
+      if (detail) detail.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }
+
+  function lessonTaskOption(index) {
+    if (!lessonState || lessonState.taskResult === "correct") return;
+    const task = LESSONS[lessonState.unitId].task;
+    if (task.type !== "pick" || !task.options[index]) return;
+    const selected = lessonState.taskSelected;
+    if (selected.includes(index)) {
+      lessonState.taskSelected = selected.filter((item) => item !== index);
+    } else {
+      if (selected.length >= task.answer.length) {
+        toast("最多选 " + task.answer.length + " 项，先取消一项再选。", "思");
+        return;
+      }
+      lessonState.taskSelected = selected.concat(index);
+    }
+    lessonState.taskResult = null;
+    playSound("click");
+    drawLessonModal();
+  }
+
+  function lessonTaskPick(original) {
+    if (!lessonState || lessonState.taskResult === "correct") return;
+    const task = LESSONS[lessonState.unitId].task;
+    if (task.type !== "order" || lessonState.taskPicked.includes(original)) return;
+    lessonState.taskPicked.push(original);
+    lessonState.taskResult = null;
+    playSound("pop");
+    drawLessonModal();
+  }
+
+  function lessonTaskRemove(slotIndex) {
+    if (!lessonState || lessonState.taskResult === "correct") return;
+    lessonState.taskPicked.splice(slotIndex, 1);
+    lessonState.taskResult = null;
+    playSound("click");
+    drawLessonModal();
+  }
+
+  function lessonTaskReset() {
+    if (!lessonState || lessonState.taskResult === "correct") return;
+    lessonState.taskPicked = [];
+    lessonState.taskSelected = [];
+    lessonState.taskResult = null;
+    playSound("click");
+    drawLessonModal();
+  }
+
+  function lessonTaskSubmit() {
+    if (!lessonState || lessonState.taskResult === "correct") return;
+    const task = LESSONS[lessonState.unitId].task;
+    let correct = false;
+    if (task.type === "pick") {
+      if (lessonState.taskSelected.length !== task.answer.length) return;
+      const selected = lessonState.taskSelected.slice().sort((a, b) => a - b);
+      const answer = task.answer.slice().sort((a, b) => a - b);
+      correct = selected.every((value, index) => value === answer[index]);
+    } else {
+      if (lessonState.taskPicked.length !== task.tokens.length) return;
+      correct = lessonState.taskPicked.every((original, index) => original === index);
+    }
+    lessonState.taskAttempts += 1;
+    lessonState.taskResult = correct ? "correct" : "wrong";
+    playSound(correct ? "correct" : "wrong");
+    drawLessonModal();
+    if (correct) {
+      window.setTimeout(() => {
+        if (lessonState && lessonState.taskResult === "correct") playMascotVoice("correct_1");
+      }, 260);
+    }
+  }
+
+  function finishLesson() {
+    if (!lessonState || lessonState.taskResult !== "correct") return;
+    const unitId = lessonState.unitId;
+    const wasDone = Boolean(state.units[unitId].lessonDone);
+    state.units[unitId].lessonDone = true;
+    if (!wasDone) {
+      state.currency.ink = (state.currency.ink || 0) + 8;
+      state.pet.growth = (state.pet.growth || 0) + 6;
+      ensureActivity(todayString()).ink = (ensureActivity(todayString()).ink || 0) + 8;
+      touchStreak();
+    }
+    const newBadges = checkBadges();
+    saveState();
+    closeModal();
+    updateChrome();
+    renderApp();
+    playSound("reward");
+    if (!wasDone) launchConfetti(28);
+    showNewBadgeToasts(newBadges);
+    toast(wasDone ? "探秘复习完成！可以继续闯关了。" : "探秘完成！获得 8 墨晶，墨墨成长 +6。", "讲");
+    window.setTimeout(() => {
+      if (!modalRoot.children.length) openUnitModal(unitId);
+    }, 420);
   }
 
   function openWritingModal(unitId, charValue) {
@@ -3559,6 +4120,48 @@
         break;
       case "start-stage":
         startUnitStage(target.dataset.unit, Number(target.dataset.stage));
+        break;
+      case "start-lesson":
+        openLessonModal(target.dataset.unit);
+        break;
+      case "lesson-step": {
+        if (!lessonState) break;
+        const step = Number(target.dataset.step);
+        if (step <= lessonState.step || lessonState.visitedSteps.has(step)) changeLessonStep(step);
+        break;
+      }
+      case "lesson-next":
+        if (lessonState && lessonCanContinue()) changeLessonStep(lessonState.step + 1);
+        break;
+      case "lesson-prev":
+        if (lessonState) changeLessonStep(lessonState.step - 1);
+        break;
+      case "lesson-hotspot":
+        lessonHotspot(Number(target.dataset.index));
+        break;
+      case "lesson-card":
+        lessonCard(Number(target.dataset.index));
+        break;
+      case "lesson-related":
+        lessonRelated(Number(target.dataset.index));
+        break;
+      case "lesson-task-option":
+        lessonTaskOption(Number(target.dataset.index));
+        break;
+      case "lesson-task-pick":
+        lessonTaskPick(Number(target.dataset.orig));
+        break;
+      case "lesson-task-remove":
+        lessonTaskRemove(Number(target.dataset.slot));
+        break;
+      case "lesson-task-reset":
+        lessonTaskReset();
+        break;
+      case "lesson-task-submit":
+        lessonTaskSubmit();
+        break;
+      case "finish-lesson":
+        finishLesson();
         break;
       case "open-writing":
         openWritingModal(target.dataset.unit, target.dataset.char);

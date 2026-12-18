@@ -1,10 +1,11 @@
-const CACHE_NAME = "zilingdao-v15";
+const CACHE_NAME = "zilingdao-v16";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./data.js",
   "./audio.js",
+  "./lessons.js",
   "./app.js",
   "./manifest.webmanifest",
   "./assets/icon.svg",
@@ -103,7 +104,7 @@ self.addEventListener("fetch", (event) => {
   const freshFirst =
     request.mode === "navigate" ||
     ["document", "script", "style", "manifest"].includes(request.destination) ||
-    /\/(index\.html|app\.js|data\.js|audio\.js|styles\.css|manifest\.webmanifest)$/.test(url.pathname);
+    /\/(index\.html|app\.js|data\.js|audio\.js|lessons\.js|styles\.css|manifest\.webmanifest)$/.test(url.pathname);
 
   if (freshFirst) {
     event.respondWith(
