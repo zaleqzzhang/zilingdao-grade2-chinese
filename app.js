@@ -187,7 +187,7 @@
   }
 
   function unitScenePath(unit) {
-    return "assets/illustrations/" + unit.id + ".webp";
+    return "assets/illustrations/" + unit.id + ".webp?v=2";
   }
 
   function unitSceneStyle(unit) {
