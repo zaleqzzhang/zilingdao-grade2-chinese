@@ -56,6 +56,7 @@
   const toastRoot = document.getElementById("toastRoot");
   const confettiRoot = document.getElementById("confettiRoot");
   const soundToggle = document.getElementById("soundToggle");
+  const AUDIO = window.ZL_AUDIO || { narrations: {}, mascot: {}, questions: {}, music: {}, sfx: {} };
 
   let state = loadState();
   let currentView = "map";
@@ -67,6 +68,18 @@
   let onboardScarf = state.child.scarf || SCARF_COLORS[0].value;
   let quizState = null;
   let audioContext = null;
+  let audioState = {
+    unlocked: false,
+    musicEl: null,
+    musicKey: null,
+    musicFade: null,
+    voiceEl: null,
+    voiceKey: null,
+    voiceKind: null,
+    ducked: false,
+    sfxPool: {},
+    sfxIndex: {}
+  };
   let writingCanvas = null;
   let writingContext = null;
   let writingDrawing = false;
@@ -311,7 +324,7 @@
       version: 1,
       onboarded: false,
       child: { name: "小探险家", scarf: SCARF_COLORS[0].value },
-      settings: { sound: true, dailyCount: 8, freeExplore: false },
+      settings: { sound: true, music: true, musicVolume: 22, dailyCount: 8, freeExplore: false },
       currency: { ink: 0 },
       streak: { count: 0, best: 0, lastDate: null, days: {} },
       daily: {
@@ -482,7 +495,50 @@
     oscillator.stop(startTime + duration + 0.03);
   }
 
+  function preloadSfx() {
+    Object.entries(AUDIO.sfx || {}).forEach(([name, src]) => {
+      if (audioState.sfxPool[name]) return;
+      audioState.sfxPool[name] = [0, 1].map(() => {
+        const element = new Audio();
+        element.preload = "auto";
+        element.src = src;
+        return element;
+      });
+    });
+  }
+
   function playSound(name) {
+    if (!state.settings.sound) return;
+    const src = AUDIO.sfx && AUDIO.sfx[name];
+    if (src && audioState.unlocked) {
+      try {
+        preloadSfx();
+        const pool = audioState.sfxPool[name] || [];
+        if (pool.length) {
+          const index = (audioState.sfxIndex[name] || 0) % pool.length;
+          audioState.sfxIndex[name] = index + 1;
+          const element = pool[index];
+          element.pause();
+          element.currentTime = 0;
+          element.volume = name === "win" ? 0.82 : name === "correct" || name === "reward" ? 0.72 : 0.58;
+          const promise = element.play();
+          if (promise && promise.catch) {
+            promise.catch(() => {
+              const fallbackName = { open: "click", pop: "click", flip: "click" }[name] || name;
+              playSynthFallback(fallbackName);
+            });
+          }
+          return;
+        }
+      } catch (error) {
+        // Fall through to the synthesized fallback.
+      }
+    }
+    const fallbackName = { open: "click", pop: "click", flip: "click" }[name] || name;
+    playSynthFallback(fallbackName);
+  }
+
+  function playSynthFallback(name) {
     if (!state.settings.sound) return;
     try {
       if (!audioContext) {
@@ -513,6 +569,246 @@
     } catch (error) {
       // Sound is an enhancement only.
     }
+  }
+
+  function baseMusicVolume() {
+    return clamp((Number(state.settings.musicVolume) || 22) / 100, 0.05, 0.45);
+  }
+
+  function musicTargetVolume() {
+    return baseMusicVolume() * (audioState.ducked ? 0.28 : 1);
+  }
+
+  function fadeMusicTo(target, duration, done) {
+    const element = audioState.musicEl;
+    if (!element) return;
+    if (audioState.musicFade) {
+      clearInterval(audioState.musicFade);
+      audioState.musicFade = null;
+    }
+    const startVolume = element.volume;
+    const startTime = performance.now();
+    if (!duration) {
+      element.volume = clamp(target, 0, 1);
+      if (done) done();
+      return;
+    }
+    const tick = () => {
+      const progress = clamp((performance.now() - startTime) / duration, 0, 1);
+      element.volume = clamp(startVolume + (target - startVolume) * progress, 0, 1);
+      if (progress >= 1) {
+        clearInterval(audioState.musicFade);
+        audioState.musicFade = null;
+        if (done) done();
+      }
+    };
+    audioState.musicFade = setInterval(tick, 40);
+  }
+
+  function syncMusic() {
+    if (!audioState.unlocked) return;
+    if (!audioState.musicEl) {
+      const element = new Audio();
+      element.loop = true;
+      element.preload = "auto";
+      element.volume = 0;
+      audioState.musicEl = element;
+    }
+    const element = audioState.musicEl;
+    const enabled = Boolean(state.settings.music && AUDIO.music && Object.keys(AUDIO.music).length);
+    if (!enabled) {
+      if (!element.paused) {
+        fadeMusicTo(0, 280, () => {
+          element.pause();
+          audioState.musicKey = null;
+        });
+      } else {
+        element.volume = 0;
+        audioState.musicKey = null;
+      }
+      return;
+    }
+    const key = quizState && !quizState.finished ? "focus" : "map";
+    const src = AUDIO.music[key] || AUDIO.music.map;
+    if (!src) return;
+    const target = musicTargetVolume();
+    if (audioState.musicKey === key) {
+      if (element.paused) {
+        const promise = element.play();
+        if (promise && promise.then) promise.then(() => fadeMusicTo(target, 500)).catch(() => {});
+      } else {
+        fadeMusicTo(target, 420);
+      }
+      return;
+    }
+    const startNewTrack = () => {
+      audioState.musicKey = key;
+      element.pause();
+      element.src = src;
+      element.currentTime = 0;
+      element.volume = 0;
+      const promise = element.play();
+      if (promise && promise.then) {
+        promise.then(() => fadeMusicTo(target, 900)).catch(() => {
+          audioState.musicKey = null;
+        });
+      } else {
+        fadeMusicTo(target, 900);
+      }
+    };
+    if (!element.paused && audioState.musicKey) fadeMusicTo(0, 220, startNewTrack);
+    else startNewTrack();
+  }
+
+  function setMusicDucking(ducked) {
+    if (audioState.ducked === ducked) return;
+    audioState.ducked = ducked;
+    if (
+      audioState.unlocked &&
+      state.settings.music &&
+      audioState.musicEl &&
+      audioState.musicKey &&
+      !audioState.musicEl.paused
+    ) {
+      fadeMusicTo(musicTargetVolume(), 260);
+    }
+  }
+
+  function unlockAudio() {
+    if (audioState.unlocked) return;
+    audioState.unlocked = true;
+    preloadSfx();
+    syncMusic();
+    document.removeEventListener("pointerdown", unlockAudio, true);
+    document.removeEventListener("keydown", unlockAudio, true);
+  }
+
+  function ensureVoiceElement() {
+    if (!audioState.voiceEl) {
+      const element = new Audio();
+      element.preload = "auto";
+      audioState.voiceEl = element;
+    }
+    return audioState.voiceEl;
+  }
+
+  function stopVoice() {
+    if (audioState.voiceEl) {
+      audioState.voiceEl.onended = null;
+      audioState.voiceEl.onerror = null;
+      audioState.voiceEl.pause();
+      try {
+        audioState.voiceEl.currentTime = 0;
+      } catch (error) {
+        // Ignore media reset errors.
+      }
+    }
+    if ("speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (error) {
+        // Ignore speech cancellation errors.
+      }
+    }
+    audioState.voiceKey = null;
+    audioState.voiceKind = null;
+    setMusicDucking(false);
+    updateAudioButtons();
+  }
+
+  function updateAudioButtons() {
+    document.querySelectorAll(".scene-audio-btn").forEach((button) => {
+      const playing =
+        audioState.voiceKind === "narration" &&
+        audioState.voiceKey === button.dataset.unit &&
+        audioState.voiceEl &&
+        !audioState.voiceEl.paused;
+      button.classList.toggle("is-playing", Boolean(playing));
+      button.setAttribute("aria-pressed", String(Boolean(playing)));
+      const icon = button.querySelector(".audio-icon");
+      const label = button.querySelector(".audio-label");
+      if (icon) icon.textContent = playing ? "■" : "▶";
+      if (label) label.textContent = playing ? "停止" : "听讲解";
+    });
+    const readButton = quizRoot.querySelector('.quiz-tool-btn[data-action="read-question"]');
+    if (readButton && quizState && !quizState.finished) {
+      const question = quizState.questions[quizState.index];
+      const playing =
+        audioState.voiceKind === "question" &&
+        audioState.voiceKey === question.id &&
+        audioState.voiceEl &&
+        !audioState.voiceEl.paused;
+      readButton.classList.toggle("is-speaking", Boolean(playing));
+      const icon = readButton.querySelector(".tool-icon");
+      const label = readButton.querySelector("span:last-child");
+      if (icon) icon.textContent = playing ? "■" : "声";
+      if (label) label.textContent = playing ? "停止" : "读题";
+    }
+  }
+
+  function playVoiceClip(src, key, kind, options) {
+    const opts = options || {};
+    if (!state.settings.sound || !src) return false;
+    if (!audioState.unlocked) unlockAudio();
+    stopVoice();
+    const element = ensureVoiceElement();
+    element.onended = null;
+    element.onerror = null;
+    element.src = src;
+    element.volume = opts.volume == null ? 0.95 : opts.volume;
+    try {
+      element.currentTime = 0;
+    } catch (error) {
+      // Ignore media reset errors.
+    }
+    audioState.voiceKey = key;
+    audioState.voiceKind = kind;
+    setMusicDucking(true);
+    const reset = () => {
+      if (audioState.voiceEl !== element || audioState.voiceKey !== key || audioState.voiceKind !== kind) return;
+      audioState.voiceKey = null;
+      audioState.voiceKind = null;
+      setMusicDucking(false);
+      updateAudioButtons();
+    };
+    element.onended = reset;
+    element.onerror = () => {
+      reset();
+      if (opts.fallback) opts.fallback();
+    };
+    const promise = element.play();
+    if (promise && promise.catch) {
+      promise.catch(() => {
+        reset();
+        if (opts.fallback) opts.fallback();
+      });
+    }
+    updateAudioButtons();
+    return true;
+  }
+
+  function playMascotVoice(id) {
+    const item = AUDIO.mascot && AUDIO.mascot[id];
+    if (!item) return false;
+    return playVoiceClip(item.src, id, "mascot", { volume: 0.95 });
+  }
+
+  function playNarration(unitId) {
+    const item = AUDIO.narrations && AUDIO.narrations[unitId];
+    if (!item) {
+      toast("这幅图的讲解音频暂时没有准备好。", "听");
+      return;
+    }
+    if (
+      audioState.voiceKind === "narration" &&
+      audioState.voiceKey === unitId &&
+      audioState.voiceEl &&
+      !audioState.voiceEl.paused
+    ) {
+      stopVoice();
+      return;
+    }
+    playVoiceClip(item.src, unitId, "narration", { volume: 0.96 });
   }
 
   function launchConfetti(count) {
@@ -547,8 +843,11 @@
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "zh-CN";
-      utterance.rate = 0.86;
-      utterance.pitch = 1.06;
+      utterance.rate = 0.9;
+      utterance.pitch = 1.04;
+      utterance.onstart = () => setMusicDucking(true);
+      utterance.onend = () => setMusicDucking(false);
+      utterance.onerror = () => setMusicDucking(false);
       window.speechSynthesis.speak(utterance);
     } catch (error) {
       toast("朗读暂时没有启动，再点一次试试看。", "读");
@@ -583,6 +882,7 @@
   }
 
   function closeModal() {
+    if (audioState.voiceKind === "narration") stopVoice();
     modalRoot.innerHTML = "";
     activeModal = null;
     writingCanvas = null;
@@ -625,9 +925,10 @@
       badge.hidden = wrongCount === 0;
     });
     if (soundToggle) {
-      soundToggle.classList.toggle("is-muted", !state.settings.sound);
-      soundToggle.setAttribute("aria-label", state.settings.sound ? "关闭声音" : "开启声音");
-      soundToggle.innerHTML = '<span class="sound-on">' + (state.settings.sound ? "♪" : "×") + "</span>";
+      const anyAudio = Boolean(state.settings.sound || state.settings.music);
+      soundToggle.classList.toggle("is-muted", !anyAudio);
+      soundToggle.setAttribute("aria-label", anyAudio ? "关闭全部声音" : "开启全部声音");
+      soundToggle.innerHTML = '<span class="sound-on">' + (anyAudio ? "♪" : "×") + "</span>";
     }
     document.documentElement.style.setProperty("--scarf", state.child.scarf || SCARF_COLORS[0].value);
     document.querySelectorAll('[data-action="nav"]').forEach((button) => {
@@ -646,6 +947,7 @@
     else if (currentView === "pet") renderPet();
     else if (currentView === "parent") renderParent();
     else renderMap();
+    syncMusic();
   }
 
   function navigate(view, options) {
@@ -1428,11 +1730,21 @@
       '>8 题</option><option value="10" ' +
       (Number(state.settings.dailyCount) === 10 ? "selected" : "") +
       '>10 题</option></select></div>' +
-      '<div class="setting-row"><div class="setting-copy"><strong>游戏音效</strong><small>答题提示音与闯关完成小旋律</small></div><button type="button" class="switch ' +
+      '<div class="setting-row"><div class="setting-copy"><strong>游戏音效与配音</strong><small>答题提示音、通关旋律与墨墨人声配音</small></div><button type="button" class="switch ' +
       (state.settings.sound ? "is-on" : "") +
       '" data-action="toggle-sound" aria-label="切换游戏音效" aria-pressed="' +
       state.settings.sound +
       '"></button></div>' +
+      '<div class="setting-row"><div class="setting-copy"><strong>场景背景音乐</strong><small>地图与答题时自动切换轻柔的五声音阶背景音乐，讲解时自动压低音量</small></div><button type="button" class="switch ' +
+      (state.settings.music ? "is-on" : "") +
+      '" data-action="toggle-music" aria-label="切换场景背景音乐" aria-pressed="' +
+      state.settings.music +
+      '"></button></div>' +
+      '<div class="setting-row"><div class="setting-copy"><strong>背景音乐音量</strong><small>建议保持 18%—26%，让讲解和孩子思考始终清楚</small></div><div class="volume-control"><input id="musicVolumeInput" class="range-input" type="range" min="8" max="40" step="2" value="' +
+      (Number(state.settings.musicVolume) || 22) +
+      '" aria-label="背景音乐音量"><span id="musicVolumeValue">' +
+      (Number(state.settings.musicVolume) || 22) +
+      "%</span></div></div>" +
       '<div class="setting-row"><div class="setting-copy"><strong>自由探索全部岛屿</strong><small>默认按顺序解锁；开启后可直接进入任意单元，方便针对性辅导</small></div><button type="button" class="switch ' +
       (state.settings.freeExplore ? "is-on" : "") +
       '" data-action="toggle-free-explore" aria-label="切换自由探索" aria-pressed="' +
@@ -1519,6 +1831,9 @@
     launchConfetti(24);
     showNewBadgeToasts(newBadges);
     toast("欢迎登岛，" + state.child.name + "！墨墨已经准备好啦。", "墨");
+    window.setTimeout(() => {
+      if (!modalRoot.children.length && currentView === "map") playMascotVoice("welcome");
+    }, 650);
   }
 
   // ───────────────────────────── Parent gate & actions ─────────────────────────────
@@ -1586,13 +1901,47 @@
     toast("昵称已保存：" + name, "名");
   }
 
+  function toggleMasterAudio() {
+    const next = !(state.settings.sound || state.settings.music);
+    state.settings.sound = next;
+    state.settings.music = next;
+    saveState();
+    if (next) {
+      unlockAudio();
+      playSound("click");
+      syncMusic();
+    } else {
+      stopVoice();
+      syncMusic();
+    }
+    updateChrome();
+    if (currentView === "parent") renderApp();
+    toast(next ? "全部声音已开启。" : "全部声音已关闭。", "♪");
+  }
+
   function toggleSound() {
     state.settings.sound = !state.settings.sound;
     saveState();
+    if (!state.settings.sound) {
+      stopVoice();
+    } else {
+      unlockAudio();
+      playSound("click");
+    }
     updateChrome();
-    if (state.settings.sound) playSound("click");
+    syncMusic();
     if (currentView === "parent") renderApp();
-    toast(state.settings.sound ? "游戏音效已开启。" : "游戏音效已关闭。", "♪");
+    toast(state.settings.sound ? "音效与配音已开启。" : "音效与配音已关闭。", "♪");
+  }
+
+  function toggleMusic() {
+    state.settings.music = !state.settings.music;
+    saveState();
+    if (state.settings.music) unlockAudio();
+    syncMusic();
+    updateChrome();
+    if (currentView === "parent") renderApp();
+    toast(state.settings.music ? "场景背景音乐已开启。" : "场景背景音乐已关闭。", "乐");
   }
 
   function toggleFreeExplore() {
@@ -1716,7 +2065,9 @@
       unitScenePath(unit) +
       '" alt="' +
       escapeHtml(unit.sceneAlt) +
-      '"><div class="prep-scene-caption"><span>原创情境图</span><strong>' +
+      '"><button type="button" class="scene-audio-btn" data-action="play-narration" data-unit="' +
+      unit.id +
+      '" aria-label="听墨墨讲解这幅图" aria-pressed="false"><span class="audio-icon">▶</span><span class="audio-label">听讲解</span></button><div class="prep-scene-caption"><span>原创情境图</span><strong>' +
       escapeHtml(unit.sceneCaption) +
       "</strong></div></div>" +
       '<div class="prep-hero" style="--c:' +
@@ -1767,7 +2118,7 @@
       name: "unit",
       focus: ".modal-close"
     });
-    playSound("click");
+    playSound("open");
   }
 
   function openWritingModal(unitId, charValue) {
@@ -1897,17 +2248,16 @@
 
   function prepareQuestion(question, salt) {
     const prepared = Object.assign({}, question);
-    const seed = question.id + "|" + todayString() + "|" + salt;
     if (question.type === "choice") {
       prepared.displayOptions = seededShuffle(
         question.options.map((text, original) => ({ text, original })),
-        seed
+        question.id + "|choice-order-v1"
       );
       prepared.correctDisplay = prepared.displayOptions.findIndex((option) => option.original === question.answer);
     } else if (question.type === "order") {
       const shuffled = seededShuffle(
         question.tokens.map((text, original) => ({ text, original })),
-        seed
+        question.id + "|order-order-v1"
       );
       if (shuffled.every((token, index) => token.original === index)) {
         shuffled.push(shuffled.shift());
@@ -1916,7 +2266,7 @@
     } else if (question.type === "match") {
       prepared.rightOrder = seededShuffle(
         question.pairs.map((pair, original) => ({ text: pair[1], original })),
-        seed
+        question.id + "|match-order-v1"
       );
     }
     return prepared;
@@ -2065,6 +2415,7 @@
       toast("暂时没有可用的题目，请换一种练习方式。", "题");
       return;
     }
+    stopVoice();
     const salt = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
     const session = Object.assign(
       {
@@ -2094,7 +2445,7 @@
     quizState = session;
     renderQuiz();
     syncBodyClasses();
-    playSound("click");
+    playSound("open");
   }
 
   function startUnitStage(unitId, stage) {
@@ -2497,10 +2848,12 @@
     if (!quizState) {
       quizRoot.innerHTML = "";
       syncBodyClasses();
+      syncMusic();
       return;
     }
     if (quizState.finished && quizState.result) {
       renderQuizResult();
+      syncMusic();
       return;
     }
     const question = quizState.questions[quizState.index];
@@ -2580,12 +2933,15 @@
     const scrollArea = quizRoot.querySelector(".quiz-main");
     if (scrollArea) scrollArea.scrollTop = 0;
     syncBodyClasses();
+    syncMusic();
+    updateAudioButtons();
   }
 
   // ───────────────────────────── Quiz interactions ─────────────────────────────
 
   function finalizeAnswer(correct) {
     if (!quizState || quizState.finished || quizState.answered) return;
+    if (audioState.voiceKind === "question") stopVoice();
     const question = quizState.questions[quizState.index];
     quizState.answerResult = correct;
     quizState.answered = true;
@@ -2597,6 +2953,17 @@
     if (reward.leveledUp) {
       window.setTimeout(() => toast("墨墨升级到 Lv." + reward.levelAfter + " 啦！", "墨"), 420);
     }
+    const wrongCount = quizState.answers.filter((answer) => !answer.correct).length;
+    window.setTimeout(() => {
+      if (!quizState || quizState.finished) return;
+      if (reward.leveledUp) {
+        playMascotVoice("level_up");
+      } else if (!correct && wrongCount === 1) {
+        playMascotVoice("wrong_1");
+      } else if (correct && quizState.combo > 0 && quizState.combo % 3 === 0) {
+        playMascotVoice(quizState.combo >= 6 ? "combo" : "correct_1");
+      }
+    }, 360);
     window.setTimeout(() => {
       const nextButton = quizRoot.querySelector('[data-action="next-question"]');
       if (nextButton) nextButton.focus({ preventScroll: true });
@@ -2705,20 +3072,42 @@
     }
   }
 
-  function readCurrentQuestion() {
-    if (!quizState || quizState.finished) return;
-    const question = quizState.questions[quizState.index];
+  function buildReadText(question) {
+    const labels = ["第一项", "第二项", "第三项", "第四项"];
     let text = (question.passage ? question.passage + "。" : "") + question.prompt + "。";
     if (question.type === "choice") {
       text += question.displayOptions
-        .map((option, index) => String.fromCharCode(65 + index) + "，" + option.text)
-        .join("。");
+        .map((option, index) => (labels[index] || "下一项") + "，" + option.text + "。")
+        .join("");
     } else if (question.type === "order") {
       text += "词语卡片有：" + question.shuffledTokens.map((token) => token.text).join("，") + "。";
     } else {
       text += "左边有：" + question.pairs.map((pair) => pair[0]).join("，") + "。右边有：" + question.rightOrder.map((item) => item.text).join("，") + "。";
     }
-    speakText(text);
+    return text;
+  }
+
+  function readCurrentQuestion() {
+    if (!quizState || quizState.finished) return;
+    const question = quizState.questions[quizState.index];
+    const src = AUDIO.questions && AUDIO.questions[question.id];
+    if (src) {
+      if (
+        audioState.voiceKind === "question" &&
+        audioState.voiceKey === question.id &&
+        audioState.voiceEl &&
+        !audioState.voiceEl.paused
+      ) {
+        stopVoice();
+        return;
+      }
+      playVoiceClip(src, question.id, "question", {
+        volume: 0.96,
+        fallback: () => speakText(buildReadText(question))
+      });
+      return;
+    }
+    speakText(buildReadText(question));
     playSound("click");
   }
 
@@ -2810,6 +3199,11 @@
     updateChrome();
     renderQuiz();
     playSound("win");
+    window.setTimeout(() => {
+      if (!quizState || !quizState.finished) return;
+      if (quizState.mode === "daily") playMascotVoice("daily_done");
+      else playMascotVoice(quizState.result.stars === 3 ? "perfect" : "stage_complete");
+    }, 520);
     launchConfetti(stars === 3 ? 72 : 44);
     showNewBadgeToasts(newBadges);
     if (quizState.result.levelUp) {
@@ -2919,9 +3313,11 @@
 
   function clearQuiz() {
     if (quizState && !quizState.finished) flushQuizTime();
+    stopVoice();
     quizState = null;
     quizRoot.innerHTML = "";
     syncBodyClasses();
+    syncMusic();
     saveState();
   }
 
@@ -3073,6 +3469,7 @@
     updateChrome();
     renderPet();
     playSound("reward");
+    playMascotVoice("feed");
     const mascot = mainEl.querySelector(".pet-mascot");
     if (mascot) {
       mascot.classList.add("is-happy");
@@ -3082,7 +3479,8 @@
   }
 
   function patPet() {
-    playSound("click");
+    playSound("pop");
+    playMascotVoice("pet_pat");
     const mascot = mainEl.querySelector(".pet-mascot");
     if (mascot) {
       mascot.classList.remove("is-bounce");
@@ -3090,8 +3488,7 @@
       mascot.classList.add("is-bounce");
       window.setTimeout(() => mascot.classList.remove("is-bounce"), 650);
     }
-    const lines = ["嘿嘿，好痒呀！", "击掌成功！我们继续加油。", "和你一起学习真开心。", "墨墨收到你的能量啦！"];
-    toast(lines[(Date.now() / 1000) % lines.length | 0], "墨");
+    toast("墨墨收到你的击掌啦！", "墨");
   }
 
   // ───────────────────────────── Event handling ─────────────────────────────
@@ -3107,6 +3504,15 @@
         break;
       case "toggle-sound":
         toggleSound();
+        break;
+      case "toggle-master-audio":
+        toggleMasterAudio();
+        break;
+      case "toggle-music":
+        toggleMusic();
+        break;
+      case "play-narration":
+        playNarration(target.dataset.unit);
         break;
       case "open-parent":
         if (parentUnlocked) {
@@ -3255,6 +3661,14 @@
         toast("每日挑战已调整为 " + value + " 题。", "设");
       }
     }
+    if (event.target && event.target.id === "musicVolumeInput") {
+      const value = clamp(Number(event.target.value) || 22, 8, 40);
+      state.settings.musicVolume = value;
+      saveState();
+      const label = document.getElementById("musicVolumeValue");
+      if (label) label.textContent = value + "%";
+      syncMusic();
+    }
   }
 
   function handleKeydown(event) {
@@ -3321,6 +3735,17 @@
     document.addEventListener("click", handleDocumentClick);
     document.addEventListener("change", handleDocumentChange);
     document.addEventListener("keydown", handleKeydown);
+    document.addEventListener("pointerdown", unlockAudio, true);
+    document.addEventListener("keydown", unlockAudio, true);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (audioState.musicEl) audioState.musicEl.pause();
+        stopVoice();
+      } else {
+        syncMusic();
+      }
+    });
+    window.addEventListener("pagehide", stopVoice);
     modalRoot.addEventListener("click", (event) => {
       if (event.target && event.target.matches && event.target.matches("[data-modal-backdrop]")) {
         if (activeModal === "onboarding" && !state.onboarded) finishOnboarding(true);

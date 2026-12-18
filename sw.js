@@ -1,9 +1,10 @@
-const CACHE_NAME = "zilingdao-v13";
+const CACHE_NAME = "zilingdao-v15";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./data.js",
+  "./audio.js",
   "./app.js",
   "./manifest.webmanifest",
   "./assets/icon.svg",
@@ -26,7 +27,51 @@ const APP_SHELL = [
   "./assets/illustrations/u13.webp",
   "./assets/illustrations/u14.webp",
   "./assets/illustrations/u15.webp",
-  "./assets/illustrations/u16.webp"
+  "./assets/illustrations/u16.webp",
+  "./assets/audio/music/map.mp3",
+  "./assets/audio/music/focus.mp3",
+  "./assets/audio/sfx/click.mp3",
+  "./assets/audio/sfx/open.mp3",
+  "./assets/audio/sfx/pop.mp3",
+  "./assets/audio/sfx/flip.mp3",
+  "./assets/audio/sfx/correct.mp3",
+  "./assets/audio/sfx/wrong.mp3",
+  "./assets/audio/sfx/reward.mp3",
+  "./assets/audio/sfx/win.mp3",
+  "./assets/audio/narrations/u1.mp3",
+  "./assets/audio/narrations/u2.mp3",
+  "./assets/audio/narrations/u3.mp3",
+  "./assets/audio/narrations/u4.mp3",
+  "./assets/audio/narrations/u5.mp3",
+  "./assets/audio/narrations/u6.mp3",
+  "./assets/audio/narrations/u7.mp3",
+  "./assets/audio/narrations/u8.mp3",
+  "./assets/audio/narrations/u9.mp3",
+  "./assets/audio/narrations/u10.mp3",
+  "./assets/audio/narrations/u11.mp3",
+  "./assets/audio/narrations/u12.mp3",
+  "./assets/audio/narrations/u13.mp3",
+  "./assets/audio/narrations/u14.mp3",
+  "./assets/audio/narrations/u15.mp3",
+  "./assets/audio/narrations/u16.mp3",
+  "./assets/audio/voice/welcome.mp3",
+  "./assets/audio/voice/map_idle.mp3",
+  "./assets/audio/voice/quiz_intro.mp3",
+  "./assets/audio/voice/correct_1.mp3",
+  "./assets/audio/voice/correct_2.mp3",
+  "./assets/audio/voice/correct_3.mp3",
+  "./assets/audio/voice/wrong_1.mp3",
+  "./assets/audio/voice/wrong_2.mp3",
+  "./assets/audio/voice/combo.mp3",
+  "./assets/audio/voice/stage_complete.mp3",
+  "./assets/audio/voice/perfect.mp3",
+  "./assets/audio/voice/level_up.mp3",
+  "./assets/audio/voice/feed.mp3",
+  "./assets/audio/voice/pet_pat.mp3",
+  "./assets/audio/voice/wrong_empty.mp3",
+  "./assets/audio/voice/wrong_review.mp3",
+  "./assets/audio/voice/daily_done.mp3",
+  "./assets/audio/voice/encouragement.mp3"
 ];
 
 self.addEventListener("install", (event) => {
@@ -58,7 +103,7 @@ self.addEventListener("fetch", (event) => {
   const freshFirst =
     request.mode === "navigate" ||
     ["document", "script", "style", "manifest"].includes(request.destination) ||
-    /\/(index\.html|app\.js|data\.js|styles\.css|manifest\.webmanifest)$/.test(url.pathname);
+    /\/(index\.html|app\.js|data\.js|audio\.js|styles\.css|manifest\.webmanifest)$/.test(url.pathname);
 
   if (freshFirst) {
     event.respondWith(

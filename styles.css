@@ -2904,6 +2904,28 @@ p {
   font-weight: 700;
 }
 
+.volume-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  min-width: 170px;
+}
+
+.range-input {
+  width: 120px;
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+
+.volume-control span {
+  min-width: 36px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 850;
+  text-align: right;
+}
+
 .parent-footnote {
   margin-top: 16px;
   color: var(--muted);
@@ -3087,6 +3109,57 @@ p {
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.scene-audio-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px 0 7px;
+  color: var(--ink);
+  background: rgba(255, 250, 240, 0.94);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 rgba(23, 59, 58, 0.18), 0 8px 18px rgba(9, 35, 34, 0.2);
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.scene-audio-btn:hover {
+  background: #fff0c5;
+  transform: translateY(-2px);
+}
+
+.scene-audio-btn .audio-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding-left: 1px;
+  color: #fffdf5;
+  background: var(--teal);
+  border-radius: 50%;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.scene-audio-btn.is-playing {
+  background: #ffd66b;
+}
+
+.scene-audio-btn.is-playing .audio-icon {
+  padding-left: 0;
+  background: var(--coral);
+  font-size: 8px;
 }
 
 .prep-hero {
@@ -3895,6 +3968,11 @@ p {
 }
 
 .quiz-tool-btn.is-active {
+  background: var(--yellow-soft);
+  border-color: #b98822;
+}
+
+.quiz-tool-btn.is-speaking {
   background: var(--yellow-soft);
   border-color: #b98822;
 }
@@ -5528,6 +5606,29 @@ p {
 
   .prep-scene-caption strong {
     font-size: 18px;
+  }
+
+  .scene-audio-btn {
+    top: 9px;
+    right: 9px;
+    min-height: 32px;
+    padding: 0 9px 0 5px;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .scene-audio-btn .audio-icon {
+    width: 19px;
+    height: 19px;
+    font-size: 8px;
+  }
+
+  .volume-control {
+    min-width: 132px;
+  }
+
+  .range-input {
+    width: 90px;
   }
 
   .prep-hero {
